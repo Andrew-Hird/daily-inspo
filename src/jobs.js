@@ -134,18 +134,50 @@ function clean(text) {
 		.trim();
 }
 
+export async function getZenQuote() {
+	// A rate-limited ZenQuotes response is a structurally valid quote array
+	// attributed to zenquotes.io, so an ok status is not enough to trust the
+	// payload — without this guard "Too many requests" gets emailed as the quote.
+	// The limit is 5 requests per 30s per IP and Workers egress from shared
+	// Cloudflare addresses, so waiting out the window matters more here than it
+	// did on a GitHub runner.
+	for (let attempt = 0; attempt < 3; attempt++) {
+		if (attempt > 0) await new Promise(resolve => setTimeout(resolve, 30_000));
+		const response = await fetchWithRetry('https://zenquotes.io/api/random');
+		const [first] = await response.json();
+		const quote = first?.q;
+		const author = first?.a;
+		if (quote && author && author !== 'zenquotes.io') return { quote, author };
+		console.warn('ZenQuotes returned a rate-limit placeholder, waiting out the window...');
+	}
+	throw new Error('ZenQuotes rate-limited on every attempt.');
+}
+
 export async function getQuote(env, now = new Date()) {
+	const source = await getZenQuote();
 	const { lens, voice } = getQuoteAngle(now);
 	console.log(`Quote angle: ${lens} | voice: ${voice}`);
+	console.log(`Rewriting ZenQuotes source by ${source.author}: "${source.quote}"`);
 	const result = await env.AI.run('@cf/google/gemma-4-26b-a4b-it', {
 		messages: [
 			{
 				role: 'system',
-				content: 'You write short original quotes. You vary your imagery and never fall back on stock inspirational metaphors.',
+				content: 'You rewrite an existing idea in natural, memorable language. Preserve the meaning and attribution context. Never add an attribution, quotation marks, preamble, or new claim.',
 			},
 			{
 				role: 'user',
-				content: getDailyQuotePrompt(now),
+				content: `Rewrite the following quote in your own words.
+
+Rules:
+- Preserve its original meaning.
+- Make it one or two short sentences, at most 22 words total.
+- Use clear, calm, aphoristic language.
+- Do not copy distinctive phrases or sentence structure from the source.
+- Do not claim to be the original author.
+- Do not repeat or mention the author's name.
+- Output only the rewritten quote text.
+
+Source quote: "${source.quote}"`,
 			},
 		],
 		// Gemma 4 thinks by default (chat_template_kwargs.enable_thinking defaults to
@@ -163,9 +195,9 @@ export async function getQuote(env, now = new Date()) {
 	const quote = extractQuote(result);
 	if (!quote) {
 		const shape = typeof result === 'object' && result ? Object.keys(result).join(',') : typeof result;
-		throw new Error(`Cloudflare AI returned empty quote (finish_reason: ${finish}, output keys: ${shape}).`);
+		throw new Error(`Cloudflare AI returned empty rewritten quote (finish_reason: ${finish}, output keys: ${shape}).`);
 	}
-	return { quote };
+	return { quote, author: source.author };
 }
 
 // Replaces sharp().metadata(). Reads dimensions straight out of the container
