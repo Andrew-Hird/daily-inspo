@@ -155,8 +155,8 @@ export async function getZenQuote() {
 
 export async function getQuote(env, now = new Date()) {
 	const source = await getZenQuote();
-	// const { lens, voice } = getQuoteAngle(now);
-	// console.log(`Quote angle: ${lens} | voice: ${voice}`);
+	const { voice } = getQuoteAngle(now);
+	console.log(`Quote voice: ${voice}`);
 	console.log(`Rewriting ZenQuotes source by ${source.author}: "${source.quote}"`);
 	const result = await env.AI.run('@cf/google/gemma-4-26b-a4b-it', {
 		messages: [
@@ -170,6 +170,7 @@ export async function getQuote(env, now = new Date()) {
 
 Rules:
 - Preserve its original meaning.
+- Use this voice: ${voice}.
 - Make it one or two short sentences, at most 22 words total.
 - Use clear, calm, aphoristic language.
 - Do not copy distinctive phrases or sentence structure from the source.

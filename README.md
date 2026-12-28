@@ -133,7 +133,7 @@ Four things change:
   directly off that bucket's public custom domain as `<nz-date>.jpg`, instead of
   a SHA-pinned `raw.githubusercontent.com` URL. The Worker is not in that path,
   so image opens cost no Worker request, no CPU and no egress.
-- **ZenQuotes plus Cloudflare AI.** A random quote is fetched from ZenQuotes, then its meaning is rewritten by Cloudflare Workers AI; the app does not ask the model to invent an original quote.
+- **ZenQuotes plus Cloudflare AI.** A random quote is fetched from ZenQuotes, then its meaning is rewritten by Cloudflare Workers AI using the day's rotated voice; the app does not ask the model to invent an original quote.
 
 ## Layout
 
