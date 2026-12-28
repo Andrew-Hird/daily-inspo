@@ -155,8 +155,8 @@ export async function getZenQuote() {
 
 export async function getQuote(env, now = new Date()) {
 	const source = await getZenQuote();
-	const { lens, voice } = getQuoteAngle(now);
-	console.log(`Quote angle: ${lens} | voice: ${voice}`);
+	// const { lens, voice } = getQuoteAngle(now);
+	// console.log(`Quote angle: ${lens} | voice: ${voice}`);
 	console.log(`Rewriting ZenQuotes source by ${source.author}: "${source.quote}"`);
 	const result = await env.AI.run('@cf/google/gemma-4-26b-a4b-it', {
 		messages: [
